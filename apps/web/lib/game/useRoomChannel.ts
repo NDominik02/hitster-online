@@ -33,7 +33,8 @@ export type RoomChannelEvent =
   | "steal_registered"
   | "steal_window_closed"
   | "round_disputed"
-  | "turn_auto_skipped";
+  | "turn_auto_skipped"
+  | "starting_card_year_updated";
 
 export interface UseRoomChannelOptions {
   roomId: string | null;

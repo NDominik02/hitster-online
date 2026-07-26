@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   DndContext,
   PointerSensor,
@@ -31,6 +31,8 @@ export interface TippingScreenProps {
   onExpire: () => void;
   /** A place_card hívás folyamatban van-e — loading-visszajelzés + dupla-submit védelem. */
   submitting?: boolean;
+  /** Csak a saját első körben jelenik meg: a kezdőkártya évszámának javítása. */
+  startingCardYearEditor?: ReactNode;
 }
 
 /**
@@ -46,6 +48,7 @@ export function TippingScreen({
   onConfirm,
   onExpire,
   submitting,
+  startingCardYearEditor,
 }: TippingScreenProps) {
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
   const [expired, setExpired] = useState(false);
@@ -110,6 +113,8 @@ export function TippingScreen({
               onTapSelectSlot={setSelectedSlot}
             />
           </div>
+
+          {startingCardYearEditor && <div className="w-full">{startingCardYearEditor}</div>}
 
           <GuessInput value={nameGuess} onChange={setNameGuess} disabled={expired || submitting} />
         </div>

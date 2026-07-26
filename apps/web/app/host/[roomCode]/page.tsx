@@ -267,6 +267,8 @@ export default function HostRoomPage() {
       if (!roomId) return;
       if (event === "player_joined") {
         await refreshPlayers(roomId);
+      } else if (event === "starting_card_year_updated") {
+        await refreshTimelines(roomId);
       } else if (event === "player_kicked") {
         await refreshPlayers(roomId);
         await refreshTimelines(roomId);

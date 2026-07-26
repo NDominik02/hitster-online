@@ -7,6 +7,7 @@ import { RoomCodeInput } from "@/components/lobby/RoomCodeInput";
 import { ColorPicker } from "@/components/lobby/ColorPicker";
 import { PlayerList } from "@/components/lobby/PlayerList";
 import { Timeline } from "@/components/game/Timeline";
+import { StartingCardYearEditor } from "@/components/game/StartingCardYearEditor";
 import { TippingScreen } from "@/components/game/TippingScreen";
 import { OutcomeBanner } from "@/components/game/OutcomeBanner";
 import { ConnectionOverlay } from "@/components/system/ConnectionOverlay";
@@ -27,6 +28,7 @@ import {
   fetchPlayers,
   fetchRoundPublic,
   getTimeline,
+  updateStartingCardYear,
 } from "@/lib/supabase/functions";
 import type { ReadyNextRoundResponse } from "@/lib/supabase/functions";
 import { adaptRoundPublic } from "@/lib/supabase/adapters";
@@ -114,6 +116,7 @@ export default function PlayRoomPage() {
   // mutatta, hogy a place_card hívás még folyamatban van — türelmetlen tapogatás
   // esetén ez több egymást követő hívást is elküldött ugyanarra a körre.
   const [placingSubmitting, setPlacingSubmitting] = useState(false);
+  const [startingCardYearSaving, setStartingCardYearSaving] = useState(false);
 
   // S23 (reveal-show) — a SAJÁT eredményhez kötött haptika (nem a globális round.outcome-hoz),
   // körönként egyszer, a reveal-belépés pillanatában.
@@ -216,6 +219,12 @@ export default function PlayRoomPage() {
       if (!roomId) return;
       if (event === "player_joined") {
         await refreshPlayers(roomId);
+      } else if (event === "starting_card_year_updated") {
+        const playerId = (payload as { playerId?: string })?.playerId;
+        if (playerId === me?.id && me) setMyTimeline(await refreshTimelineFor(roomId, me.id));
+        if (playerId && playerId === round?.activePlayerId) {
+          setActiveTimeline(await refreshTimelineFor(roomId, playerId));
+        }
       } else if (event === "player_kicked") {
         const kickedPlayerId = (payload as { playerId?: string })?.playerId;
         if (kickedPlayerId === me?.id) {
@@ -382,6 +391,18 @@ export default function PlayRoomPage() {
     // a round.phase úgyis elmozdul (stealing/reveal), a TippingScreen unmountol, a
     // state a következő körnél frissen inicializálódik. Ha nullázzuk, egy lassú
     // hálózat mellett még a régi fázisban újra megnyomható lenne a gomb.
+  }
+
+  async function handleStartingCardYearSave(year: number) {
+    if (!roomId || !me) return;
+    setStartingCardYearSaving(true);
+    try {
+      await updateStartingCardYear(roomId, me.id, year);
+      setMyTimeline(await refreshTimelineFor(roomId, me.id));
+      await broadcastEvent("starting_card_year_updated", { playerId: me.id });
+    } finally {
+      setStartingCardYearSaving(false);
+    }
   }
 
   /**
@@ -558,6 +579,15 @@ export default function PlayRoomPage() {
 
   const activePlayer = players.find((p) => p.id === round?.activePlayerId) ?? null;
   const isMyTurn = round?.activePlayerId === me.id;
+  const startingCard = myTimeline.length === 1 && myTimeline[0]?.isStart ? myTimeline[0] : null;
+  const startingCardYearEditor = startingCard ? (
+    <StartingCardYearEditor
+      key={`${startingCard.id}-${startingCard.year}`}
+      card={startingCard}
+      saving={startingCardYearSaving}
+      onSave={handleStartingCardYearSave}
+    />
+  ) : null;
 
   // P5 — reveal-visszajelzés (bármelyik player, saját eredmény).
   if (round && round.phase === "reveal" && round.revealedCard) {
@@ -629,6 +659,7 @@ export default function PlayRoomPage() {
             <h2 className="eyebrow mb-2">A te idővonalad</h2>
             <Timeline cards={myTimeline} />
           </div>
+          {startingCardYearEditor}
           <div className="w-full rounded-[var(--radius-card)] border-2 border-border bg-surface-2 px-4 py-4 text-left">
             <div className="flex items-center justify-between gap-3">
               <p className="font-semibold">Következő kör</p>
@@ -672,6 +703,7 @@ export default function PlayRoomPage() {
         ownerColor={me.color}
         deadlineIso={round.placingDeadline}
         submitting={placingSubmitting}
+        startingCardYearEditor={startingCardYearEditor}
         onConfirm={(slotIndex, nameGuess) => {
           sendDragUpdate({ playerId: me.id, slotIndex });
           handlePlaceCard(slotIndex, nameGuess);
@@ -770,6 +802,7 @@ export default function PlayRoomPage() {
                 <h2 className="eyebrow mb-2">A te idővonalad</h2>
                 <Timeline cards={myTimeline} />
               </div>
+              {startingCardYearEditor}
               <p className="text-text-muted text-sm">Zene szól a közös képernyőn 🔊</p>
               <p className="text-text-muted">Várd ki a köröd 🙂</p>
             </>
@@ -799,6 +832,7 @@ export default function PlayRoomPage() {
           <h2 className="eyebrow mb-2">A te idővonalad</h2>
           <Timeline cards={myTimeline} />
         </div>
+        {startingCardYearEditor}
 
         <div>
           <h2 className="eyebrow mb-2">Többiek</h2>

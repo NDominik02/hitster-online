@@ -338,6 +338,7 @@ export type Database = {
           placed_round_no: number | null
           player_id: string
           position: number
+          year_override: number | null
         }
         Insert: {
           card_id: string
@@ -347,6 +348,7 @@ export type Database = {
           placed_round_no?: number | null
           player_id: string
           position: number
+          year_override?: number | null
         }
         Update: {
           card_id?: string
@@ -356,6 +358,7 @@ export type Database = {
           placed_round_no?: number | null
           player_id?: string
           position?: number
+          year_override?: number | null
         }
         Relationships: [
           {

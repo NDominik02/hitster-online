@@ -307,7 +307,7 @@ export async function fetchTimelineYears(
 ): Promise<{ rows: Array<{ id: string; position: number; card_id: string }>; years: number[] }> {
   const { data: timeline } = await supabase
     .from('timeline_cards')
-    .select('id, position, card_id')
+    .select('id, position, card_id, year_override')
     .eq('player_id', playerId)
     .order('position', { ascending: true });
 
@@ -317,7 +317,9 @@ export async function fetchTimelineYears(
     const cardIds = rows.map((t: { card_id: string }) => t.card_id);
     const { data: cardData } = await supabase.from('deck_cards').select('id, year').in('id', cardIds);
     const yearById = new Map((cardData ?? []).map((c: { id: string; year: number }) => [c.id, c.year]));
-    for (const t of rows) years.push(yearById.get(t.card_id) as number);
+    for (const t of rows as Array<{ card_id: string; year_override?: number | null }>) {
+      years.push(t.year_override ?? (yearById.get(t.card_id) as number));
+    }
   }
   return { rows, years };
 }

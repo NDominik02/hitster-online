@@ -6,6 +6,7 @@ import { AppButton } from "@/components/system/AppButton";
 import { ConnectionOverlay } from "@/components/system/ConnectionOverlay";
 import { PlayerBadge } from "@/components/lobby/PlayerBadge";
 import { Timeline } from "@/components/game/Timeline";
+import { StartingCardYearEditor } from "@/components/game/StartingCardYearEditor";
 import { TippingScreen } from "@/components/game/TippingScreen";
 import { RevealCard } from "@/components/game/RevealCard";
 import { OutcomeBanner } from "@/components/game/OutcomeBanner";
@@ -22,6 +23,7 @@ import {
   fetchRoundPublic,
   getTimeline,
   computeGameStats,
+  updateStartingCardYear,
 } from "@/lib/supabase/functions";
 import { adaptRoundPublic } from "@/lib/supabase/adapters";
 import { playRevealSound, primeSoundContext } from "@/lib/sound";
@@ -64,6 +66,7 @@ export default function PassAndPlaySoloPage() {
   const [starting, setStarting] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [resolving, setResolving] = useState(false);
+  const [startingCardYearSaving, setStartingCardYearSaving] = useState(false);
 
   const playersRef = useRef<Player[]>([]);
   useEffect(() => {
@@ -205,6 +208,17 @@ export default function PassAndPlaySoloPage() {
     }
   }
 
+  async function handleStartingCardYearSave(year: number) {
+    if (!roomId || !activePlayer) return;
+    setStartingCardYearSaving(true);
+    try {
+      await updateStartingCardYear(roomId, activePlayer.id, year);
+      await refreshActiveTimeline(roomId, activePlayer.id);
+    } finally {
+      setStartingCardYearSaving(false);
+    }
+  }
+
   /** PP3 "Mutasd a lapot!" — csak a steal_deadline lejárta után hívható sikeresen
    * (a resolve_round 409 steal_window_open-t adna korábban, ld. resolveRound). */
   async function handleReveal() {
@@ -251,6 +265,15 @@ export default function PassAndPlaySoloPage() {
   }
 
   const activePlayer = players.find((p) => p.id === round?.activePlayerId) ?? null;
+  const startingCard = activeTimeline.length === 1 && activeTimeline[0]?.isStart ? activeTimeline[0] : null;
+  const startingCardYearEditor = startingCard && activePlayer ? (
+    <StartingCardYearEditor
+      key={`${startingCard.id}-${startingCard.year}`}
+      card={startingCard}
+      saving={startingCardYearSaving}
+      onSave={handleStartingCardYearSave}
+    />
+  ) : null;
 
   return (
     <div className="flex flex-col flex-1 min-h-screen">
@@ -277,6 +300,7 @@ export default function PassAndPlaySoloPage() {
           ownerColor={activePlayer.color}
           deadlineIso={round.placingDeadline}
           submitting={placing}
+          startingCardYearEditor={startingCardYearEditor}
           onConfirm={handlePlaceCard}
           onExpire={() => {
             /* a szerver a placing_deadline lejártát önmaga kezeli (D6) */

@@ -463,6 +463,15 @@ export async function getTimeline(roomId: string): Promise<TimelineCardPublic[]>
   return (data ?? []).map(adaptTimelineCard);
 }
 
+/** A játékos saját kezdőkártyájának, csak a jelenlegi partira érvényes évszám-javítása. */
+export async function updateStartingCardYear(
+  roomId: string,
+  playerId: string,
+  year: number
+): Promise<{ ok: true; playerId: string; year: number }> {
+  return invoke("update_starting_card_year", { roomId, playerId, year });
+}
+
 /**
  * S41 (F4, statisztikák) — a parti végén (rooms.status='finished') a `rounds`
  * teljes történetéből számol játékosonkénti összesítőt. Direkt SELECT a
