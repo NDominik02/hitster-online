@@ -67,11 +67,20 @@ Deno.serve(async (req: Request) => {
     body: body.action === 'play' ? JSON.stringify({ uris: [body.spotifyUri], position_ms: 0 }) : undefined,
   });
 
-  // Spotify 204 No Content on success. 403 = non-Premium or restricted
-  // device, 404 = device_id no longer valid (e.g. Connect session ended) —
-  // both are expected, recoverable states the frontend falls back from.
+  // Spotify 204 No Content on success. A státuszt szándékosan megtartjuk a
+  // hostnak adott üzenetben: korábban minden hiba ugyanannak a "Premium kell"
+  // üzenetnek látszott, ezért egyetlen regionálisan/katalógusban tiltott szám
+  // is összekeverhető volt a fiók- vagy eszközhibával.
   if (!res.ok && res.status !== 204) {
-    return errorResponse('spotify_playback_failed', 'Nem sikerült a Spotify-lejátszás vezérlése.', 502);
+    const message =
+      res.status === 404
+        ? 'A kiválasztott Spotify-eszköz már nem érhető el. Válassz új lejátszási eszközt, majd próbáld újra.'
+        : res.status === 403
+          ? 'A Spotify elutasította a lejátszást. A fiók lehet Premium, de az adott szám vagy a kiválasztott eszköz korlátozott.'
+          : res.status === 401
+            ? 'A Spotify-kapcsolat lejárt vagy érvénytelen. Csatlakoztasd újra a Spotify-fiókot.'
+            : 'A Spotify-lejátszás vezérlése sikertelen volt. Próbáld újra, vagy húzz új számot.';
+    return errorResponse('spotify_playback_failed', message, 502);
   }
 
   return jsonResponse({ ok: true });

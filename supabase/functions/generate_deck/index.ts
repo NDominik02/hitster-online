@@ -722,6 +722,21 @@ async function finalizeSpotifyOnlyDeck(
   const excluded: any[] = [];
 
   for (const track of tracks) {
+    // Az embed-válaszban a Spotify külön jelzi, ha egy szám az adott
+    // katalógusban nem játszható le. Streaming-only pakliban nincs helyi
+    // preview-fallback, ezért az ilyen kártya csak játék közben okozna
+    // méltánytalan zsákutcát.
+    if (track.isPlayable === false) {
+      excluded.push({
+        title: track.title,
+        artist: track.artist,
+        reason: 'spotify_unplayable',
+        index: track.index,
+        spotifyUri: track.uri,
+      });
+      continue;
+    }
+
     if (!track.spotifyReleaseYear) {
       excluded.push({
         title: track.title,
@@ -1436,6 +1451,22 @@ async function buildAccurateSpotifyCard(
   deckId: string,
   track: ProcessedTrack
 ): Promise<{ card: any | null; excluded: any | null }> {
+  // A Pontosabb évszámok mód is kizárólag Spotify teljes lejátszásra épül,
+  // tehát itt sem maradhat bent a Spotify által eleve nem lejátszhatónak
+  // jelölt track.
+  if (track.raw.isPlayable === false) {
+    return {
+      card: null,
+      excluded: {
+        title: track.raw.title,
+        artist: track.raw.artist,
+        reason: 'spotify_unplayable',
+        index: track.raw.index,
+        spotifyUri: track.raw.uri,
+      },
+    };
+  }
+
   if (track.excludeReason === 'no_year') {
     return {
       card: null,

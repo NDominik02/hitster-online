@@ -463,6 +463,20 @@ export async function getTimeline(roomId: string): Promise<TimelineCardPublic[]>
   return (data ?? []).map(adaptTimelineCard);
 }
 
+/**
+ * Host-only méltányossági új húzás: a még meg nem tippelt, le nem játszható
+ * kártyát eldobja, majd ugyanannak a játékosnak ad új kártyát tokenlevonás nélkül.
+ */
+export async function skipUnplayableCard(
+  roomId: string,
+  roundId: string
+): Promise<
+  | { next: "draw"; roundId: string; roundNo: number; activePlayerId: string }
+  | { next: "finished"; winnerPlayerIds: string[] }
+> {
+  return invoke("skip_unplayable_card", { roomId, roundId });
+}
+
 /** A játékos saját kezdőkártyájának, csak a jelenlegi partira érvényes évszám-javítása. */
 export async function updateStartingCardYear(
   roomId: string,

@@ -28,6 +28,7 @@ export function useSpotifyPlayback(enabled: boolean) {
   const [connectDevices, setConnectDevices] = useState<SpotifyConnectDevice[]>([]);
   const [loadingDevices, setLoadingDevices] = useState(false);
   const [selectedConnectDeviceId, setSelectedConnectDeviceId] = useState<string | null>(null);
+  const [lastPlaybackError, setLastPlaybackError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!enabled || sdkStatus !== "unavailable") return;
@@ -53,11 +54,16 @@ export function useSpotifyPlayback(enabled: boolean) {
   const activeDeviceId = sdkDeviceId ?? selectedConnectDeviceId;
 
   const play = useCallback(async (spotifyUri: string): Promise<boolean> => {
-    if (!activeDeviceId) return false;
+    if (!activeDeviceId) {
+      setLastPlaybackError('Nincs aktív Spotify-lejátszási eszköz.');
+      return false;
+    }
     try {
       await spotifyPlaybackCommand("play", activeDeviceId, spotifyUri);
+      setLastPlaybackError(null);
       return true;
-    } catch {
+    } catch (err) {
+      setLastPlaybackError(err instanceof Error ? err.message : 'A Spotify-lejátszás nem indult el.');
       return false;
     }
   }, [activeDeviceId]);
@@ -101,6 +107,7 @@ export function useSpotifyPlayback(enabled: boolean) {
     loadingDevices,
     selectDevice: setSelectedConnectDeviceId,
     activeDeviceId,
+    lastPlaybackError,
     play,
     pause,
     resume,
@@ -110,6 +117,7 @@ export function useSpotifyPlayback(enabled: boolean) {
     connectDevices,
     enabled,
     loadingDevices,
+    lastPlaybackError,
     pause,
     play,
     resume,

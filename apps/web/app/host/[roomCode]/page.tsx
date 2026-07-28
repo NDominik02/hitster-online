@@ -29,6 +29,7 @@ import {
   setPresence,
   kickPlayer,
   nextTurn,
+  skipUnplayableCard,
   fetchPlayers,
   fetchRoundPublic,
   fetchRoom,
@@ -104,6 +105,8 @@ export default function HostRoomPage() {
   // A host bezárhatja a Connect-eszközválasztót anélkül, hogy eszközt választana — ilyenkor
   // a parti egyszerűen a preview módra esik vissza, a picker nem jelenik meg újra.
   const [spotifyPickerDismissed, setSpotifyPickerDismissed] = useState(false);
+  const [skippingUnplayableCard, setSkippingUnplayableCard] = useState(false);
+  const spotifyRetryKeyRef = useRef<string | null>(null);
 
   async function stopPlayback() {
     audioRef.current?.pause();
@@ -449,7 +452,11 @@ export default function HostRoomPage() {
       const fallbackAudioUrl = played ? null : (draw.audioUrl ?? null);
       setAudioUrl(fallbackAudioUrl);
       if (!played && !fallbackAudioUrl) {
-        setLoadError("Ehhez a kártyához csak Spotify Premium teljes lejátszás érhető el. Ellenőrizd a Spotify kapcsolatot és az aktív eszközt.");
+        setLoadError(
+          spotify.sdkStatus === "connecting"
+            ? "Kapcsolódás a Spotify-lejátszóhoz…"
+            : "A Spotify-lejátszás nem indult el. Ellenőrizd a kapcsolatot és az aktív eszközt, vagy húzz új számot a játékosnak."
+        );
       }
       await refreshRound(draw.roundId);
       await broadcastEvent("round_started", { roundId: draw.roundId, activePlayerId: draw.activePlayerId });
@@ -515,6 +522,41 @@ export default function HostRoomPage() {
       await broadcastEvent("steal_window_closed", { roundId: round.id });
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "Nem sikerült kiértékelni a kört.");
+    }
+  }
+
+  async function handleSkipUnplayableCard() {
+    if (!roomId || !round || skippingUnplayableCard) return;
+    setSkippingUnplayableCard(true);
+    try {
+      const result = await skipUnplayableCard(roomId, round.id);
+      await stopPlayback();
+      setAudioUrl(null);
+      setPreviewPlaying(false);
+      setCurrentPlaybackSec(0);
+      setManuallyPaused(false);
+      setLoadError(null);
+
+      if (result.next === "finished") {
+        setRoomStatus("finished");
+        setWinnerPlayerIds(result.winnerPlayerIds);
+        await refreshTimelines(roomId);
+        const stats = await computeGameStats(roomId).catch(() => []);
+        setGameStats(stats);
+        await broadcastEvent("game_finished", { winnerPlayerIds: result.winnerPlayerIds, stats });
+        return;
+      }
+
+      await refreshRound(result.roundId);
+      await broadcastEvent("round_started", {
+        roundId: result.roundId,
+        activePlayerId: result.activePlayerId,
+      });
+      await beginRound(result.roundId);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Nem sikerült új kártyát húzni.");
+    } finally {
+      setSkippingUnplayableCard(false);
     }
   }
 
@@ -834,6 +876,21 @@ export default function HostRoomPage() {
     }
   }, [audioUrl]);
 
+  // Ha az első húzás még a Web Playback SDK / Connect-eszköz felállása előtt
+  // történt, a teljes Spotify-lejátszású lapnak nincs preview fallbackje. Amint az eszköz
+  // ténylegesen elérhetővé válik (vagy a host kiválaszt egyet), ugyanazt az
+  // aktív kört újra lekérjük és megpróbáljuk lejátszani — új kártya nélkül.
+  useEffect(() => {
+    if (!round || round.phase !== "playing" || !spotify.activeDeviceId || spotifyPlaying || audioUrl) return;
+    const retryKey = `${round.id}:${spotify.activeDeviceId}`;
+    if (spotifyRetryKeyRef.current === retryKey) return;
+    spotifyRetryKeyRef.current = retryKey;
+    beginRound(round.id).catch((err) => console.warn("[spotify playback retry]", err));
+    // beginRound intentionally stays out of the dependencies: it is recreated
+    // on render, while this retry must only run on a real device/round change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [audioUrl, round?.id, round?.phase, spotify.activeDeviceId, spotifyPlaying]);
+
   useEffect(() => {
     if (round?.phase !== "reveal" && round?.phase !== "done") return;
     const t = window.setTimeout(() => {
@@ -936,6 +993,8 @@ export default function HostRoomPage() {
   const winners = players.filter((p) => winnerPlayerIds.includes(p.id));
   const playbackPlaying = !manuallyPaused && (spotifyPlaying || previewPlaying);
   const canTogglePlayback = spotifyPlaying || Boolean(audioUrl);
+  const playbackUnavailable =
+    round?.phase === "playing" && !spotifyPlaying && !audioUrl && spotifyPlaybackMode === "premium";
 
   return (
     <div className="flex flex-col flex-1 px-6 py-8">
@@ -1127,6 +1186,26 @@ export default function HostRoomPage() {
                   tokens={activePlayer.tokens}
                 />
                 <p className="text-text-muted mt-2">«lerakta a kártyát»</p>
+              </div>
+            )}
+
+            {playbackUnavailable && activePlayer && (
+              <div className="rounded-[var(--radius-card)] border border-danger/60 bg-danger/10 px-5 py-4 text-center">
+                <p className="font-semibold">A zene nem indítható el</p>
+                <p className="mt-1 text-sm text-text-muted">
+                  {spotify.sdkStatus === "connecting"
+                    ? "A Spotify-lejátszóhoz kapcsolódunk. Ha nem indul el rövidesen, adhatsz új számot."
+                    : spotify.lastPlaybackError ??
+                      `${activePlayer.name} nem kerül hátrányba: a lap eldobható, és ugyanő új számot kap.`}
+                </p>
+                <AppButton
+                  className="mt-3"
+                  variant="danger"
+                  disabled={skippingUnplayableCard}
+                  onClick={handleSkipUnplayableCard}
+                >
+                  {skippingUnplayableCard ? "Új húzás…" : "Nem lejátszható szám kihagyása"}
+                </AppButton>
               </div>
             )}
 
