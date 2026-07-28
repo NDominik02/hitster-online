@@ -72,7 +72,7 @@ export default function Home() {
   }
 
   return (
-    <main className="relative flex min-h-screen flex-1 overflow-x-hidden overflow-y-auto px-5 py-5 sm:px-8">
+    <main className="relative flex min-h-dvh flex-1 overflow-x-hidden overflow-y-auto px-4 py-4 sm:px-8 sm:py-5">
       <style>{`
         .landing-track-card {
           --landing-rotate: 0deg;
@@ -101,6 +101,15 @@ export default function Home() {
 
         .landing-timeline-card {
           animation: landing-card-rise 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+
+        /* Az alsó idővonal csak dekoráció. Alacsony laptop-kijelzőn a
+           középső belépési kártya függőleges helyével versenyezne, ezért
+           ott inkább eltűnik, mintsem ráfedjen a valódi tartalomra. */
+        @media (max-height: 820px) {
+          .landing-timeline {
+            display: none !important;
+          }
         }
 
         @keyframes landing-card-float {
@@ -216,7 +225,10 @@ export default function Home() {
           </div>
         ))}
 
-        <div className="absolute bottom-[18%] left-1/2 hidden -translate-x-1/2 items-center gap-3 lg:flex">
+        <div
+          aria-hidden="true"
+          className="landing-timeline absolute bottom-[18%] left-1/2 hidden -translate-x-1/2 items-center gap-3 lg:flex"
+        >
           {timelineTracks.map((track, index) => (
             <div
               key={track.title}
@@ -254,22 +266,22 @@ export default function Home() {
               priority
               className="h-10 w-10 rounded-[10px] shadow-[0_0_28px_rgba(245,182,46,0.32)]"
             />
-            <span className="text-sm font-black uppercase tracking-[0.22em] text-text-muted">
+            <span className="text-[11px] font-black uppercase tracking-[0.16em] text-text-muted sm:text-sm sm:tracking-[0.22em]">
               browser party game
             </span>
           </div>
         </header>
 
-        <section className="flex flex-1 flex-col justify-center py-12 text-center">
+        <section className="flex flex-1 flex-col justify-center py-8 text-center sm:py-12">
           <p className="eyebrow mb-4 text-accent">music timeline battle</p>
-          <h1 className="mx-auto max-w-5xl text-6xl font-black leading-[0.82] tracking-normal text-text sm:text-8xl lg:text-9xl">
+          <h1 className="mx-auto max-w-5xl text-[clamp(2.7rem,14vw,3.75rem)] font-black leading-[0.82] tracking-normal text-text sm:text-8xl lg:text-9xl">
             HITSTER ONLINE
           </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-text-muted sm:text-xl">
+          <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-text-muted sm:mt-6 sm:text-xl sm:leading-8">
             Egy szoba. Egy playlist. Mindenki telefonról játszik.
           </p>
 
-          <div className="mx-auto mt-10 w-full max-w-3xl rounded-[var(--radius-card)] border border-border-2 bg-bg/88 p-5 shadow-2xl backdrop-blur">
+          <div className="mx-auto mt-8 w-full max-w-3xl rounded-[var(--radius-card)] border border-border-2 bg-bg/88 p-4 shadow-2xl backdrop-blur sm:mt-10 sm:p-5">
             <div className="grid gap-4 md:grid-cols-[1fr_auto_1fr] md:items-stretch">
               <div className="flex flex-col justify-between text-left">
                 <div>

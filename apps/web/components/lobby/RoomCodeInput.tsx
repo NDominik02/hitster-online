@@ -34,7 +34,7 @@ export function RoomCodeInput({ value, onChange, disabled }: RoomCodeInputProps)
   }
 
   return (
-    <div className="flex gap-2" role="group" aria-label="Szobakód">
+    <div className="flex gap-1.5 sm:gap-2" role="group" aria-label="Szobakód">
       {[0, 1, 2, 3].map((i) => (
         <input
           key={i}
@@ -51,7 +51,7 @@ export function RoomCodeInput({ value, onChange, disabled }: RoomCodeInputProps)
           aria-label={`Kód ${i + 1}. karaktere`}
           style={{ fontFamily: "var(--font-heading)", background: "var(--surface-2)", borderColor: "var(--border-2)" }}
           className={clsx(
-            "w-14 h-16 text-center text-2xl font-bold rounded-[var(--radius-button)]",
+            "h-14 w-11 text-center text-xl font-bold rounded-[var(--radius-button)] sm:h-16 sm:w-14 sm:text-2xl",
             "border-2 text-text focus-visible:border-accent",
             "disabled:opacity-50"
           )}
