@@ -78,6 +78,8 @@ Deno.serve(async (req: Request) => {
   // ha a hívónak (a leendő host_uid-nak) van érvényes, Premium Spotify-
   // kapcsolata. Enélkül csendben visszaesik 'preview'-re (F1/F2-től ismert
   // 30 mp-es viselkedés) — soha nem hibázik emiatt a szoba-létrehozás.
+  // A Spotify 2026 óta a /me-ben nem adja vissza a `product`-ot (null), ezért
+  // csak a kifejezetten nem-Premium fiókot zárjuk ki; a többit a lejátszás ellenőrzi.
   let spotifyPlaybackMode: 'preview' | 'premium' = 'preview';
   if (body.settings?.spotifyPlaybackMode === 'premium') {
     const { data: connection } = await supabase
@@ -85,7 +87,7 @@ Deno.serve(async (req: Request) => {
       .select('product')
       .eq('host_uid', callerUid)
       .maybeSingle();
-    if (connection?.product === 'premium') {
+    if (connection && (connection.product == null || connection.product === 'premium')) {
       const token = await getValidSpotifyAccessToken(supabase, callerUid);
       if (token) spotifyPlaybackMode = 'premium';
     }

@@ -527,7 +527,10 @@ export default function HostCreatePage() {
       );
       return;
     }
-    if (!urlOverride && spotifyAccount?.product !== "premium") {
+    // A Spotify 2026 óta a `product`-ot nem adja vissza (null) — csak a
+    // kifejezetten nem-Premium fiókot tiltjuk, az ismeretlent nem.
+    const product = spotifyAccount?.product;
+    if (!urlOverride && product != null && product !== "premium") {
       setError(
         "Saját pakli létrehozásához Spotify Premium kell, mert ezek a paklik Storage-feltöltés nélkül, Spotify-ról játszanak.",
       );
